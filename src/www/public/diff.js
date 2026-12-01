@@ -10,15 +10,51 @@ async function f (url) {
   return await response.json()
 }
 
+// fingerprints: the TikTok one (31.png, the one with the santa emoji) shows first and stays.
+// Space steps to the next one. After 10s without scrolling they cycle on their own; scrolling stops that.
+const TIKTOK = '31.png'
+const IDLE = 10000
+const STEP = 2000
+
 async function archive () {
   const r = await f('/archive')
-  console.log(r)
-  let count = 0
-  setInterval(() => {
-    c.src = `/archive/${r[count]}`
-    console.log(count)
-    count === r.length - 1 ? (count = 0) : count++
-  }, 2000)
+  let count = Math.max(0, r.indexOf(TIKTOK))
+  let cycling = null
+  let idle = null
+
+  const show = () => (c.src = `/archive/${r[count]}`)
+  const next = () => {
+    count = (count + 1) % r.length
+    show()
+  }
+  const stop = () => {
+    clearInterval(cycling)
+    cycling = null
+  }
+  const wait = () => {
+    clearTimeout(idle)
+    idle = setTimeout(() => {
+      next()
+      cycling = setInterval(next, STEP)
+    }, IDLE)
+  }
+  const active = () => {
+    stop()
+    wait()
+  }
+
+  show()
+  wait()
+
+  window.addEventListener('keydown', (event) => {
+    if (event.code !== 'Space') return
+    event.preventDefault()
+    active()
+    next()
+  })
+  window.addEventListener('wheel', active, { passive: true })
+  window.addEventListener('touchmove', active, { passive: true })
+  scrolls.forEach((s) => s.addEventListener('scroll', active, { passive: true }))
 }
 
 async function context () {
